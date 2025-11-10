@@ -1,0 +1,26 @@
+Frameworks elegidos (y por qué)
+	•	Backend: Jest
+Soporta mocks nativos, reporters (JUnit/coverage) y es estándar en Node.
+
+	•	Frontend: Vitest (+ jsdom)
+Corre rápido con Vite y es compatible con API estilo Jest.
+
+Estrategia de mocking
+	•	Back: repositorios/clients externos mockeados con jest.fn() para aislar DB/APIs.
+	•	Front: mock de fetch/axios y utilidades del browser (LocalStorage/Date) con vi.fn().
+	•	Regla: tests AAA (Arrange–Act–Assert), sin I/O real.
+
+Casos de prueba relevantes
+	•	Back
+	•	Reglas de negocio: creación/actualización de tarea y transiciones de estado.
+	•	Validaciones y manejo de errores (inputs inválidos / excepciones).
+	•	Front
+	•	Render condicional (pendiente/completada/favorita).
+	•	Filtros y orden (por texto, estado, prioridad/categoría).
+	•	Validaciones de formulario.
+
+Evidencias
+	•	Reportes locales:
+	•	Backend: backend/coverage/index.html, backend/coverage/lcov.info
+	•	Frontend: frontend/coverage/index.html, frontend/coverage/lcov.info
+	•	En CI: resultados JUnit/Coverage publicados en Azure DevOps.

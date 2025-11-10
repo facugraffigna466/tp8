@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="jest tests" tests="36" failures="0" errors="0" time="0.848">
+  <testsuite name="Rutas /api/tareas" errors="0" failures="0" skipped="0" timestamp="2025-11-08T22:43:19" time="0.742" tests="22">
+    <testcase classname="Rutas /api/tareas devuelve lista vacía inicialmente" name="Rutas /api/tareas devuelve lista vacía inicialmente" time="0.01">
+    </testcase>
+    <testcase classname="Rutas /api/tareas crea una tarea válida" name="Rutas /api/tareas crea una tarea válida" time="0.01">
+    </testcase>
+    <testcase classname="Rutas /api/tareas rechaza creación sin título" name="Rutas /api/tareas rechaza creación sin título" time="0.002">
+    </testcase>
+    <testcase classname="Rutas /api/tareas rechaza creación con prioridad inválida" name="Rutas /api/tareas rechaza creación con prioridad inválida" time="0.001">
+    </testcase>
+    <testcase classname="Rutas /api/tareas impide duplicados de título" name="Rutas /api/tareas impide duplicados de título" time="0.003">
+    </testcase>
+    <testcase classname="Rutas /api/tareas rechaza creación cuando la descripción supera el máximo permitido" name="Rutas /api/tareas rechaza creación cuando la descripción supera el máximo permitido" time="0.002">
+    </testcase>
+    <testcase classname="Rutas /api/tareas rechaza creación cuando la fecha de vencimiento está en el pasado" name="Rutas /api/tareas rechaza creación cuando la fecha de vencimiento está en el pasado" time="0.001">
+    </testcase>
+    <testcase classname="Rutas /api/tareas retorna 400 cuando el estado es inválido" name="Rutas /api/tareas retorna 400 cuando el estado es inválido" time="0.002">
+    </testcase>
+    <testcase classname="Rutas /api/tareas limita la cantidad de tareas alta pendientes" name="Rutas /api/tareas limita la cantidad de tareas alta pendientes" time="0.01">
+    </testcase>
+    <testcase classname="Rutas /api/tareas lista tareas aplicando filtros y orden" name="Rutas /api/tareas lista tareas aplicando filtros y orden" time="0.006">
+    </testcase>
+    <testcase classname="Rutas /api/tareas filtra solamente tareas vencidas pendientes" name="Rutas /api/tareas filtra solamente tareas vencidas pendientes" time="0.003">
+    </testcase>
+    <testcase classname="Rutas /api/tareas realiza búsqueda por descripción sin importar mayúsculas/minúsculas" name="Rutas /api/tareas realiza búsqueda por descripción sin importar mayúsculas/minúsculas" time="0.003">
+    </testcase>
+    <testcase classname="Rutas /api/tareas filtra por texto, categoría y favoritas" name="Rutas /api/tareas filtra por texto, categoría y favoritas" time="0.004">
+    </testcase>
+    <testcase classname="Rutas /api/tareas permite obtener, actualizar y eliminar una tarea existente" name="Rutas /api/tareas permite obtener, actualizar y eliminar una tarea existente" time="0.004">
+    </testcase>
+    <testcase classname="Rutas /api/tareas devuelve 404 cuando se intenta actualizar una tarea inexistente" name="Rutas /api/tareas devuelve 404 cuando se intenta actualizar una tarea inexistente" time="0.001">
+    </testcase>
+    <testcase classname="Rutas /api/tareas rechaza actualización cuando el título ya está en uso por otra tarea" name="Rutas /api/tareas rechaza actualización cuando el título ya está en uso por otra tarea" time="0.002">
+    </testcase>
+    <testcase classname="Rutas /api/tareas impide actualizar una tarea a prioridad alta cuando ya se alcanzó el límite" name="Rutas /api/tareas impide actualizar una tarea a prioridad alta cuando ya se alcanzó el límite" time="0.009">
+    </testcase>
+    <testcase classname="Rutas /api/tareas devuelve error 500 ante fallos inesperados de base de datos" name="Rutas /api/tareas devuelve error 500 ante fallos inesperados de base de datos" time="0.001">
+    </testcase>
+    <testcase classname="Rutas /api/tareas exponer health check operativo" name="Rutas /api/tareas exponer health check operativo" time="0.001">
+    </testcase>
+    <testcase classname="Rutas /api/tareas asegura que la tabla tareas contiene las columnas esperadas" name="Rutas /api/tareas asegura que la tabla tareas contiene las columnas esperadas" time="0">
+    </testcase>
+    <testcase classname="Rutas /api/tareas provee un resumen con métricas agregadas" name="Rutas /api/tareas provee un resumen con métricas agregadas" time="0.004">
+    </testcase>
+    <testcase classname="Rutas /api/tareas limita la cantidad de próximos vencimientos devueltos en el resumen" name="Rutas /api/tareas limita la cantidad de próximos vencimientos devueltos en el resumen" time="0.008">
+    </testcase>
+  </testsuite>
+  <testsuite name="Validaciones de tareas" errors="0" failures="0" skipped="0" timestamp="2025-11-08T22:43:20" time="0.047" tests="14">
+    <testcase classname="Validaciones de tareas normalizarPrioridad normaliza mayúsculas y retorna prioridad válida" name="Validaciones de tareas normalizarPrioridad normaliza mayúsculas y retorna prioridad válida" time="0.001">
+    </testcase>
+    <testcase classname="Validaciones de tareas normalizarPrioridad retorna prioridad por defecto cuando no se provee valor" name="Validaciones de tareas normalizarPrioridad retorna prioridad por defecto cuando no se provee valor" time="0">
+    </testcase>
+    <testcase classname="Validaciones de tareas normalizarPrioridad retorna null cuando la prioridad es inválida" name="Validaciones de tareas normalizarPrioridad retorna null cuando la prioridad es inválida" time="0">
+    </testcase>
+    <testcase classname="Validaciones de tareas parsearFechaVencimiento retorna null cuando no se envía fecha" name="Validaciones de tareas parsearFechaVencimiento retorna null cuando no se envía fecha" time="0">
+    </testcase>
+    <testcase classname="Validaciones de tareas parsearFechaVencimiento retorna error cuando el formato es inválido" name="Validaciones de tareas parsearFechaVencimiento retorna error cuando el formato es inválido" time="0">
+    </testcase>
+    <testcase classname="Validaciones de tareas parsearFechaVencimiento retorna error cuando la fecha está en el pasado" name="Validaciones de tareas parsearFechaVencimiento retorna error cuando la fecha está en el pasado" time="0.001">
+    </testcase>
+    <testcase classname="Validaciones de tareas parsearFechaVencimiento normaliza la fecha a ISO cuando es válida" name="Validaciones de tareas parsearFechaVencimiento normaliza la fecha a ISO cuando es válida" time="0">
+    </testcase>
+    <testcase classname="Validaciones de tareas validarPayloadTarea normaliza correctamente los valores válidos" name="Validaciones de tareas validarPayloadTarea normaliza correctamente los valores válidos" time="0">
+    </testcase>
+    <testcase classname="Validaciones de tareas validarPayloadTarea retorna error cuando el título está vacío" name="Validaciones de tareas validarPayloadTarea retorna error cuando el título está vacío" time="0">
+    </testcase>
+    <testcase classname="Validaciones de tareas validarPayloadTarea retorna error cuando la descripción excede el máximo" name="Validaciones de tareas validarPayloadTarea retorna error cuando la descripción excede el máximo" time="0">
+    </testcase>
+    <testcase classname="Validaciones de tareas validarPayloadTarea retorna error cuando la categoría excede el máximo" name="Validaciones de tareas validarPayloadTarea retorna error cuando la categoría excede el máximo" time="0">
+    </testcase>
+    <testcase classname="Validaciones de tareas validarPayloadTarea retorna error cuando la prioridad es inválida" name="Validaciones de tareas validarPayloadTarea retorna error cuando la prioridad es inválida" time="0.001">
+    </testcase>
+    <testcase classname="Validaciones de tareas validarPayloadTarea retorna error cuando la fecha de vencimiento es inválida" name="Validaciones de tareas validarPayloadTarea retorna error cuando la fecha de vencimiento es inválida" time="0">
+    </testcase>
+    <testcase classname="Validaciones de tareas validarPayloadTarea permite valores opcionales vacíos" name="Validaciones de tareas validarPayloadTarea permite valores opcionales vacíos" time="0">
+    </testcase>
+  </testsuite>
+</testsuites>

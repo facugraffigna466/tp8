@@ -1,0 +1,60 @@
+Justificación tecnológica
+	•	Coverage: Jest (back) + Vitest (front) → generan LCOV consumido por SonarCloud.
+	•	Análisis estático: SonarCloud → bugs, code smells, vulnerabilidades y quality gates.
+	•	E2E: Cypress → flujos completos y reporter JUnit para CI.
+	•	Registry: GitHub Container Registry (ghcr.io) → autenticación nativa con GitHub, cuotas generosas y soporte para tags inmutables.
+	•	CI/CD: GitHub Actions → workflow único con jobs Build/QA/PROD y gates mediante environments.
+	•	Deploy: Render.com → servicios Docker gestionados, SSL automático y healthchecks HTTP listos.
+
+Cobertura: inicial vs final
+	•	Inicial: baja e incompleta (áreas sin tests).
+	•	Final (objetivo ≥70%): cobertura consolidada en back y front, publicada en GitHub Actions (artifacts) y enviada a SonarCloud.
+	•	Reportes: frontend/coverage/lcov.info, backend/coverage/lcov.info.
+
+Container Registry & Versionado
+	•	Repos: ghcr.io/<org>/tp6-tp7-backend y ghcr.io/<org>/tp6-tp7-frontend.
+	•	Tags automáticos: <runNumber>-<sha>, sha-<sha>, <branch> (ej. main, develop).
+	•	Promociones: QA (tag `qa`) y PROD (tag `prod`) sin rebuild, manteniendo trazabilidad histórica.
+	•	Auth: GITHUB_TOKEN con permisos packages:write + OIDC (no se guarda PAT).
+
+Deploy QA en Render
+	•	Servicios: `tasker-qa-api` (Docker backend) y `tasker-qa-web` (Docker frontend + Nginx).
+	•	Recursos: 1 instancia c/ 0.5 vCPU y 512 MB RAM. Autoscaling deshabilitado.
+	•	Variables y secretos:
+		- Backend: `PORT=3001`, `DB_PATH=/var/data/database.sqlite`, claves API en Render Secrets.
+		- Frontend: `API_URL` apuntando al backend QA (Render internal URL).
+	•	Networking: dominios *.onrender.com, healthcheck `/health` y `/healthz`.
+	•	Despliegue: Deploy Hook almacenado en GitHub Secrets (`RENDER_QA_*_DEPLOY_HOOK`).
+
+Deploy PROD en Render
+	•	Servicios: `tasker-prod-api` y `tasker-prod-web` (ambientes aislados del QA).
+	•	Recursos: 2 instancias (min) con 1 vCPU y 1 GB RAM, autoscaling 2→4 instancias.
+	•	Monitoreo: healthchecks stricter (timeouts más largos), logs enviados a Render Metrics.
+	•	Seguridad: secrets propios (API_URL PROD, claves externas), sin compartir volumenes con QA.
+	•	Despliegue: deploy hooks (`RENDER_PROD_*_DEPLOY_HOOK`) desencadenados tras aprobación manual.
+
+Pipeline GitHub Actions (`.github/workflows/cicd.yml`)
+	•	Trigger: push/PR en `main` y `develop`, más `workflow_dispatch`.
+	•	Job Build:
+		- Instala dependencias, ejecuta Jest/Vitest con cobertura → publica artifacts.
+		- Configura Buildx, genera tags (runNumber-sha, sha, branch) y pushea a ghcr.io.
+		- Exporta referencias para etapas siguientes.
+	•	Job QA:
+		- Retag de imágenes → `:qa`, push y trigger de Render QA (hooks).
+		- Healthchecks automáticos a backend/frontend (`QA_*_HEALTHCHECK_URL` secrets).
+	•	Job PROD:
+		- Requiere aprobación en el environment `prod` (manual gate).
+		- Rettag → `:prod`, triggers Render PROD, healthcheck extendido.
+	•	Quality Gates:
+		- Workflow falla ante errores de tests, fallos de healthcheck o falta de deploy hook.
+		- Environments de GitHub segregan QA/PROD y registran auditoría de aprobaciones.
+
+Casos E2E implementados (Cypress)
+	1.	Crear tarea → aparece en la lista y actualiza métricas.
+	2.	Actualizar (favorita/completar) → se reflejan etiquetas/contadores.
+	3.	Manejo de error de API → la UI muestra feedback y no rompe el flujo.
+
+Evidencias sugeridas
+	•	Cobertura: artifacts GitHub Actions (`backend-coverage`, `frontend-coverage`).
+	•	SonarCloud: docs/sonarcloud-summary.png, docs/sonarcloud-issues.png.
+	•	Cypress: frontend/cypress/videos y frontend/cypress/screenshots (publicados si existen).

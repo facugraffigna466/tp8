@@ -1,0 +1,310 @@
+name: CI/CD
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
+  workflow_dispatch:
+
+env:
+  NODE_VERSION: '20.x'
+  BACKEND_DIR: backend
+  FRONTEND_DIR: frontend
+  SONAR_ORG: agustinllancaman
+  SONAR_PROJECT_KEY: agustinllancaman_TP6-y-TP7
+  SONAR_PROJECT_NAME: 'TP6 y TP7'
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+  deployments: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      image_tag: ${{ steps.vars.outputs.image_tag }}
+      branch_tag: ${{ steps.vars.outputs.branch_tag }}
+      backend_image: ${{ steps.images.outputs.backend_image }}
+      frontend_image: ${{ steps.images.outputs.frontend_image }}
+    env:
+      BACKEND_IMAGE_REPO: ghcr.io/${{ github.repository_owner }}/tp6-tp7-backend
+      FRONTEND_IMAGE_REPO: ghcr.io/${{ github.repository_owner }}/tp6-tp7-frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # ---------- BACKEND TESTS ----------
+      - name: Install backend dependencies
+        working-directory: ${{ env.BACKEND_DIR }}
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --prefer-offline --no-audit --fund=false
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Run backend tests
+        working-directory: ${{ env.BACKEND_DIR }}
+        run: |
+          if npm run | grep -q "test:ci"; then
+            npm run test:ci
+          else
+            npx jest --ci --reporters=default --reporters=jest-junit --coverage --coverageReporters=lcov,cobertura,text
+          fi
+
+      - name: Upload backend coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: |
+            ${{ env.BACKEND_DIR }}/coverage
+            ${{ env.BACKEND_DIR }}/reports/junit
+          if-no-files-found: ignore
+
+      # ---------- FRONTEND TESTS ----------
+      - name: Install frontend dependencies
+        working-directory: ${{ env.FRONTEND_DIR }}
+        run: |
+          export NODE_ENV=development
+          if [ -f package-lock.json ]; then
+            npm ci --prefer-offline --no-audit --fund=false
+          else
+            npm install --no-audit --no-fund
+          fi
+          npm i -D vitest@1.6.1 @vitest/coverage-v8@1.6.1 jsdom @vitejs/plugin-react-swc
+
+      - name: Run frontend tests
+        working-directory: ${{ env.FRONTEND_DIR }}
+        run: |
+          npx vitest run --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reporter=cobertura --coverage.reporter=text
+
+      - name: Upload frontend coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: |
+            ${{ env.FRONTEND_DIR }}/coverage
+            ${{ env.FRONTEND_DIR }}/reports/junit
+          if-no-files-found: ignore
+
+      - name: SonarCloud Scan
+        uses: SonarSource/sonarcloud-github-action@v2
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.organization=${{ env.SONAR_ORG }}
+            -Dsonar.projectKey=${{ env.SONAR_PROJECT_KEY }}
+            -Dsonar.projectName=${{ env.SONAR_PROJECT_NAME }}
+            -Dsonar.projectVersion=${{ github.run_number }}
+            -Dsonar.sources=frontend,backend
+            -Dsonar.tests=frontend,backend
+            -Dsonar.test.inclusions=**/*.test.*,**/*.spec.*,**/__tests__/**,**/__mocks__/**
+            -Dsonar.exclusions=**/node_modules/**,**/dist/**,**/coverage/**,**/*.cy.js,**/*.cy.ts,**/*.cy.jsx,**/*.cy.tsx
+            -Dsonar.coverage.exclusions=**/cypress/**,**/*.cy.js,**/*.cy.ts,**/*.cy.jsx,**/*.cy.tsx
+            -Dsonar.javascript.lcov.reportPaths=backend/coverage/lcov.info,frontend/coverage/lcov.info
+            -Dsonar.newCode.period=referenceBranch
+            -Dsonar.newCode.referenceBranch=develop
+
+      # ---------- DOCKER BUILD & PUSH ----------
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute image tags
+        id: vars
+        run: |
+          BRANCH="${GITHUB_REF_NAME}"
+          SANITIZED=$(echo "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed 's#[^a-z0-9._-]#-#g' | sed 's/^-*//;s/-*$//')
+          if [ -z "$SANITIZED" ]; then
+            SANITIZED="build"
+          fi
+          IMAGE_TAG="${GITHUB_RUN_NUMBER}-${GITHUB_SHA::8}"
+          echo "branch_tag=$SANITIZED" >> "$GITHUB_OUTPUT"
+          echo "image_tag=$IMAGE_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Build & push backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ env.BACKEND_DIR }}
+          file: ${{ env.BACKEND_DIR }}/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/tp6-tp7-backend:${{ steps.vars.outputs.image_tag }}
+            ghcr.io/${{ github.repository_owner }}/tp6-tp7-backend:sha-${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/tp6-tp7-backend:${{ steps.vars.outputs.branch_tag }}
+
+      - name: Build & push frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ env.FRONTEND_DIR }}
+          file: ${{ env.FRONTEND_DIR }}/Dockerfile
+          push: true
+          build-args: |
+            VITE_API_URL=__API_URL__
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/tp6-tp7-frontend:${{ steps.vars.outputs.image_tag }}
+            ghcr.io/${{ github.repository_owner }}/tp6-tp7-frontend:sha-${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/tp6-tp7-frontend:${{ steps.vars.outputs.branch_tag }}
+
+      - name: Export image references
+        id: images
+        run: |
+          BACK_REF="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/tp6-tp7-backend:${{ steps.vars.outputs.image_tag }}"
+          FRONT_REF="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/tp6-tp7-frontend:${{ steps.vars.outputs.image_tag }}"
+          echo "backend_image=$BACK_REF" >> "$GITHUB_OUTPUT"
+          echo "frontend_image=$FRONT_REF" >> "$GITHUB_OUTPUT"
+
+  qa:
+    runs-on: ubuntu-latest
+    needs: build
+    environment:
+      name: qa
+    env:
+      BACKEND_IMAGE_BASE: ghcr.io/${{ github.repository_owner }}/tp6-tp7-backend
+      FRONTEND_IMAGE_BASE: ghcr.io/${{ github.repository_owner }}/tp6-tp7-frontend
+      IMAGE_TAG: ${{ needs.build.outputs.image_tag }}
+    steps:
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Promote backend image to QA tag
+        run: |
+          docker pull "${BACKEND_IMAGE_BASE}:${IMAGE_TAG}"
+          docker tag "${BACKEND_IMAGE_BASE}:${IMAGE_TAG}" "${BACKEND_IMAGE_BASE}:qa"
+          docker push "${BACKEND_IMAGE_BASE}:qa"
+
+      - name: Promote frontend image to QA tag
+        run: |
+          docker pull "${FRONTEND_IMAGE_BASE}:${IMAGE_TAG}"
+          docker tag "${FRONTEND_IMAGE_BASE}:${IMAGE_TAG}" "${FRONTEND_IMAGE_BASE}:qa"
+          docker push "${FRONTEND_IMAGE_BASE}:qa"
+
+      - name: Trigger Render QA backend deploy
+        run: |
+          curl -fsSL -X POST "${{ secrets.RENDER_QA_BACKEND_DEPLOY_HOOK }}"
+
+      - name: Trigger Render QA frontend deploy
+        run: |
+          curl -fsSL -X POST "${{ secrets.RENDER_QA_FRONTEND_DEPLOY_HOOK }}"
+
+      - name: Wait for QA backend healthcheck
+        run: |
+          URL="${{ secrets.QA_BACKEND_HEALTHCHECK_URL }}"
+          for i in $(seq 1 30); do
+            STATUS=$(curl -sSL -o /dev/null -w "%{http_code}" "$URL" || true)
+            echo "Attempt $i => $STATUS"
+            case "$STATUS" in
+              2*|3*) exit 0 ;;
+            esac
+            sleep 5
+          done
+          echo "QA backend did not become healthy"
+          exit 1
+
+      - name: Wait for QA frontend healthcheck
+        run: |
+          URL="${{ secrets.QA_FRONTEND_HEALTHCHECK_URL }}"
+          for i in $(seq 1 30); do
+            STATUS=$(curl -sSL -o /dev/null -w "%{http_code}" "$URL" || true)
+            echo "Attempt $i => $STATUS"
+            case "$STATUS" in
+              2*|3*) exit 0 ;;
+            esac
+            sleep 5
+          done
+          echo "QA frontend did not become healthy"
+          exit 1
+
+  prod:
+    runs-on: ubuntu-latest
+    needs: qa
+    environment:
+      name: prod
+    env:
+      BACKEND_IMAGE_BASE: ghcr.io/${{ github.repository_owner }}/tp6-tp7-backend
+      FRONTEND_IMAGE_BASE: ghcr.io/${{ github.repository_owner }}/tp6-tp7-frontend
+      IMAGE_TAG: ${{ needs.build.outputs.image_tag }}
+    steps:
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Promote backend image to PROD tag
+        run: |
+          docker pull "${BACKEND_IMAGE_BASE}:${IMAGE_TAG}"
+          docker tag "${BACKEND_IMAGE_BASE}:${IMAGE_TAG}" "${BACKEND_IMAGE_BASE}:prod"
+          docker push "${BACKEND_IMAGE_BASE}:prod"
+
+      - name: Promote frontend image to PROD tag
+        run: |
+          docker pull "${FRONTEND_IMAGE_BASE}:${IMAGE_TAG}"
+          docker tag "${FRONTEND_IMAGE_BASE}:${IMAGE_TAG}" "${FRONTEND_IMAGE_BASE}:prod"
+          docker push "${FRONTEND_IMAGE_BASE}:prod"
+
+      - name: Trigger Render PROD backend deploy
+        run: |
+          curl -fsSL -X POST "${{ secrets.RENDER_PROD_BACKEND_DEPLOY_HOOK }}"
+
+      - name: Trigger Render PROD frontend deploy
+        run: |
+          curl -fsSL -X POST "${{ secrets.RENDER_PROD_FRONTEND_DEPLOY_HOOK }}"
+
+      - name: Wait for PROD backend healthcheck
+        run: |
+          URL="${{ secrets.PROD_BACKEND_HEALTHCHECK_URL }}"
+          for i in $(seq 1 60); do
+            STATUS=$(curl -sSL -o /dev/null -w "%{http_code}" "$URL" || true)
+            echo "Attempt $i => $STATUS"
+            case "$STATUS" in
+              2*|3*) exit 0 ;;
+            esac
+            sleep 5
+          done
+          echo "PROD backend did not become healthy"
+          exit 1
+
+      - name: Wait for PROD frontend healthcheck
+        run: |
+          URL="${{ secrets.PROD_FRONTEND_HEALTHCHECK_URL }}"
+          for i in $(seq 1 60); do
+            STATUS=$(curl -sSL -o /dev/null -w "%{http_code}" "$URL" || true)
+            echo "Attempt $i => $STATUS"
+            case "$STATUS" in
+              2*|3*) exit 0 ;;
+            esac
+            sleep 5
+          done
+          echo "PROD frontend did not become healthy"
+          exit 1
+
